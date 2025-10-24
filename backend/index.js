@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
-const NASA_API_KEY = process.env.NASA_API_KEY;
+const NASA_API_KEY = process.env.NASA_API_KEY || 'DEMO_KEY';
 
 // =====================
 // 🪐 ENHANCED PLANET DATA
@@ -142,16 +142,60 @@ app.get('/api/planet/:name', async (req, res) => {
 
 // APOD (Astronomy Picture of the Day)
 app.get('/api/apod', async (req, res) => {
+  console.log('=== APOD ENDPOINT CALLED ===');
+  
+  const makeRequest = async (apiKey, attempt = 1) => {
+    try {
+      console.log(`Attempt ${attempt} with key: ${apiKey === 'DEMO_KEY' ? 'DEMO_KEY' : 'Personal Key'}`);
+      
+      const response = await axios.get(
+        `https://api.nasa.gov/planetary/apod?api_key=${apiKey}`,
+        { 
+          timeout: 8000, // Shorter timeout
+          headers: {
+            'User-Agent': 'CosmicExplorer/1.0'
+          }
+        }
+      );
+      
+      return response;
+    } catch (error) {
+      throw error;
+    }
+  };
+
   try {
-    const response = await axios.get(
-      `https://api.nasa.gov/planetary/apod?api_key=${NASA_API_KEY}`
-    );
+    // Try personal key first
+    const response = await makeRequest(NASA_API_KEY, 1);
+    console.log('NASA API Response Status:', response.status);
     res.json(response.data);
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch APOD' });
+    
+  } catch (firstError) {
+    console.error('First attempt failed:', firstError.message);
+    
+    try {
+      // Try DEMO_KEY with shorter timeout
+      console.log('Trying DEMO_KEY...');
+      const fallbackResponse = await makeRequest('DEMO_KEY', 2);
+      console.log('DEMO_KEY fallback successful!');
+      res.json(fallbackResponse.data);
+      
+    } catch (fallbackError) {
+      console.error('DEMO_KEY also failed:', fallbackError.message);
+      
+      // Final fallback: Return cached example data
+      console.log('Returning cached example data');
+      res.json({
+        title: "Orion Nebula from James Webb Space Telescope",
+        url: "https://images-assets.nasa.gov/image/0302795/0302795~orig.jpg",
+        explanation: "The Orion Nebula is a massive cloud of gas and dust, the closest site of massive star formation to Earth. This image from the James Webb Space Telescope reveals incredible details of stellar nurseries where new stars are being born.",
+        date: new Date().toISOString().split('T')[0],
+        copyright: "NASA, ESA, CSA, STScI",
+        note: "Using cached data - NASA API temporarily unavailable"
+      });
+    }
   }
 });
-
 // Mars Rover Photos
 app.get('/api/mars-photos/:rover', async (req, res) => {
   try {
@@ -309,6 +353,23 @@ app.get('/api/missions', async (req, res) => {
     res.json(missions);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch mission data' });
+  }
+});
+
+// Simple connectivity test
+app.get('/api/test', async (req, res) => {
+  try {
+    // Test basic HTTP connectivity
+    const testResponse = await axios.get('https://httpbin.org/get', { timeout: 5000 });
+    res.json({ 
+      status: 'Network connectivity OK',
+      httpbinStatus: testResponse.status 
+    });
+  } catch (error) {
+    res.status(500).json({ 
+      status: 'Network issues',
+      error: error.message 
+    });
   }
 });
 
