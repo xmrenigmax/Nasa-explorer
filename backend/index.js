@@ -324,3 +324,5 @@ app.listen(PORT, () => {
   console.log(`   Nebula: http://localhost:${PORT}/api/deep-space/nebula`);
   console.log(`   Search: http://localhost:${PORT}/api/search?q=black%20hole`);
 });
+
+module.exports = app;
