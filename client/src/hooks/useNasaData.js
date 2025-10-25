@@ -39,19 +39,28 @@ export const useNasaData = (endpoint, params = null) => {
           case 'neo':
             response = await nasaAPI.getNEO();
             break;
-          case 'space-weather': // ADDED THIS
+          case 'space-weather':
             response = await nasaAPI.getSpaceWeather();
             break;
-          case 'earth': // ADDED THIS
+          case 'earth':
             response = await nasaAPI.getEarth();
             break;
           case 'exoplanets':
             response = await nasaAPI.getExoplanets();
             break;
+          case 'nebula': // ADDED - Specific nebula endpoint
+            response = await nasaAPI.getDeepSpace('nebula');
+            break;
+          case 'galaxy': // ADDED - Specific galaxy endpoint  
+            response = await nasaAPI.getDeepSpace('galaxy');
+            break;
+          case 'black-hole': // ADDED - Specific black hole endpoint
+            response = await nasaAPI.getDeepSpace('black-hole');
+            break;
           case 'missions':
             response = await nasaAPI.getMissions();
             break;
-         case 'deep-space':
+          case 'deep-space':
             if (!params?.category) {
               throw new Error('Category is required for deep-space');
             }

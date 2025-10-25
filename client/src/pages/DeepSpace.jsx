@@ -11,10 +11,11 @@ const DeepSpace = () => {
   const [selectedObject, setSelectedObject] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
   
+  // Use specific endpoints for each category instead of generic 'deep-space'
   const { data: exoplanets, loading: exoplanetsLoading } = useNasaData('exoplanets');
-  const { data: nebulaData, loading: nebulaLoading } = useNasaData('deep-space', { category: 'nebula' });
-  const { data: galaxyData, loading: galaxyLoading } = useNasaData('deep-space', { category: 'galaxy' });
-  const { data: blackHoleData, loading: blackHoleLoading } = useNasaData('deep-space', { category: 'black-hole' });
+  const { data: nebulaData, loading: nebulaLoading } = useNasaData('nebula'); // CHANGED
+  const { data: galaxyData, loading: galaxyLoading } = useNasaData('galaxy'); // CHANGED
+  const { data: blackHoleData, loading: blackHoleLoading } = useNasaData('black-hole'); // CHANGED
 
   // Detect mobile
   useEffect(() => {
@@ -30,32 +31,28 @@ const DeepSpace = () => {
 
   const categories = {
     exoplanets: { 
-      name:"Exoplanets", 
+      name: "Exoplanets", 
       data: exoplanets, 
       loading: exoplanetsLoading,
       description: isMobile ? "Worlds beyond our system" : "Worlds beyond our solar system",
-
     },
     nebula: { 
       name: "Nebulae", 
       data: nebulaData, 
       loading: nebulaLoading,
       description: isMobile ? "Cosmic gas clouds" : "Cosmic clouds of gas and dust",
-
     },
     galaxy: { 
       name: "Galaxies", 
       data: galaxyData, 
       loading: galaxyLoading,
       description: isMobile ? "Island universes" : "Island universes of billions of stars",
-
     },
     'black-hole': { 
-      name:"Black Holes", 
+      name: "Black Holes", 
       data: blackHoleData, 
       loading: blackHoleLoading,
       description: isMobile ? "Gravity monsters" : "Gravitational monsters of spacetime",
-
     }
   };
 
@@ -161,7 +158,7 @@ const DeepSpace = () => {
     if (!data || !data.collection || !data.collection.items.length) {
       return (
         <div className="text-gray-400 text-center py-8 text-sm md:text-base">
-          No imagery data available
+          No imagery data available for {activeCategory}
         </div>
       );
     }
@@ -323,14 +320,14 @@ const DeepSpace = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 text-gray-300">
               <div className="space-y-3 md:space-y-4">
                 <div className="flex items-center space-x-2 md:space-x-3">
-                  <div className="text-xl md:text-2xl"></div>
+                  <div className="text-xl md:text-2xl">🪐</div>
                   <div>
                     <div className="font-semibold text-sm md:text-base">5,000+ Exoplanets</div>
                     <div className="text-xs md:text-sm">Worlds beyond our solar system</div>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2 md:space-x-3">
-                  <div className="text-xl md:text-2xl"></div>
+                  <div className="text-xl md:text-2xl">🌀</div>
                   <div>
                     <div className="font-semibold text-sm md:text-base">2 Trillion Galaxies</div>
                     <div className="text-xs md:text-sm">In the observable universe</div>
@@ -339,14 +336,14 @@ const DeepSpace = () => {
               </div>
               <div className="space-y-3 md:space-y-4">
                 <div className="flex items-center space-x-2 md:space-x-3">
-                  <div className="text-xl md:text-2xl"></div>
+                  <div className="text-xl md:text-2xl">🌠</div>
                   <div>
                     <div className="font-semibold text-sm md:text-base">13.8 Billion Years</div>
                     <div className="text-xs md:text-sm">Age of the universe</div>
                   </div>
                 </div>
                 <div className="flex items-center space-x-2 md:space-x-3">
-                  <div className="text-xl md:text-2xl"></div>
+                  <div className="text-xl md:text-2xl">⚡</div>
                   <div>
                     <div className="font-semibold text-sm md:text-base">46.5 Billion LY</div>
                     <div className="text-xs md:text-sm">Observable universe radius</div>
