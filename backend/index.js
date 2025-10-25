@@ -6,7 +6,16 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
+app.use(cors({
+  origin: [
+    'http://localhost:5173', // Your Vite dev server
+    'http://127.0.0.1:5173', // Alternative localhost
+    'https://nasa-explorer-backend-gamma.vercel.app' // Your backend itself
+  ],
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+}));
 app.use(express.json());
 
 const NASA_API_KEY = process.env.NASA_API_KEY || 'DEMO_KEY';
@@ -140,7 +149,7 @@ app.get('/api/planet/:name', async (req, res) => {
   }
 });
 
-// APOD (Astronomy Picture of the Day)
+// APOD endpoint - USE ONLY CURRENT NASA API IMAGES
 app.get('/api/apod', async (req, res) => {
   console.log('=== APOD ENDPOINT CALLED ===');
   
@@ -151,7 +160,7 @@ app.get('/api/apod', async (req, res) => {
       const response = await axios.get(
         `https://api.nasa.gov/planetary/apod?api_key=${apiKey}`,
         { 
-          timeout: 8000, // Shorter timeout
+          timeout: 8000,
           headers: {
             'User-Agent': 'CosmicExplorer/1.0'
           }
@@ -168,34 +177,57 @@ app.get('/api/apod', async (req, res) => {
     // Try personal key first
     const response = await makeRequest(NASA_API_KEY, 1);
     console.log('NASA API Response Status:', response.status);
+    console.log('Current APOD Image URL:', response.data.url);
+    
+    // Return NASA's CURRENT image URL
     res.json(response.data);
     
   } catch (firstError) {
     console.error('First attempt failed:', firstError.message);
     
     try {
-      // Try DEMO_KEY with shorter timeout
+      // Try DEMO_KEY
       console.log('Trying DEMO_KEY...');
       const fallbackResponse = await makeRequest('DEMO_KEY', 2);
       console.log('DEMO_KEY fallback successful!');
+      console.log('Current APOD Image URL:', fallbackResponse.data.url);
+      
       res.json(fallbackResponse.data);
       
     } catch (fallbackError) {
       console.error('DEMO_KEY also failed:', fallbackError.message);
       
-      // Final fallback: Return cached example data
-      console.log('Returning cached example data');
+      // Final fallback: Use reliable Unsplash space images
+      const spaceImages = [
+        {
+          url: "https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
+          title: "The Milky Way Galaxy",
+          explanation: "A stunning view of our Milky Way galaxy filled with stars and cosmic dust.",
+          copyright: "Unsplash"
+        },
+        {
+          url: "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
+          title: "Solar Eclipse", 
+          explanation: "A breathtaking solar eclipse showing the corona of the sun.",
+          copyright: "Unsplash"
+        }
+      ];
+      
+      console.log('Using Unsplash fallback images');
+      const randomImage = spaceImages[Math.floor(Math.random() * spaceImages.length)];
+      
       res.json({
-        title: "Orion Nebula from James Webb Space Telescope",
-        url: "https://images-assets.nasa.gov/image/0302795/0302795~orig.jpg",
-        explanation: "The Orion Nebula is a massive cloud of gas and dust, the closest site of massive star formation to Earth. This image from the James Webb Space Telescope reveals incredible details of stellar nurseries where new stars are being born.",
+        title: randomImage.title,
+        url: randomImage.url,
+        explanation: randomImage.explanation,
         date: new Date().toISOString().split('T')[0],
-        copyright: "NASA, ESA, CSA, STScI",
-        note: "Using cached data - NASA API temporarily unavailable"
+        copyright: randomImage.copyright,
+        note: "Using fallback - NASA isn't updating it as of this moment"
       });
     }
   }
 });
+
 // Mars Rover Photos
 app.get('/api/mars-photos/:rover', async (req, res) => {
   try {
@@ -356,6 +388,31 @@ app.get('/api/missions', async (req, res) => {
   }
 });
 
+// Image validation endpoint
+app.get('/api/validate-image', async (req, res) => {
+  try {
+    const { url } = req.query;
+    
+    if (!url) {
+      return res.status(400).json({ error: 'URL parameter required' });
+    }
+
+    const response = await axios.head(url, { timeout: 5000 });
+    
+    res.json({
+      valid: response.status === 200,
+      contentType: response.headers['content-type'],
+      contentLength: response.headers['content-length']
+    });
+    
+  } catch (error) {
+    res.json({
+      valid: false,
+      error: error.message
+    });
+  }
+});
+
 // Simple connectivity test
 app.get('/api/test', async (req, res) => {
   try {
@@ -370,6 +427,60 @@ app.get('/api/test', async (req, res) => {
       status: 'Network issues',
       error: error.message 
     });
+  }
+});
+
+// Test endpoint with small, fast image
+// Simple test with KNOWN WORKING image
+app.get('/api/test-image', (req, res) => {
+  // Direct response without proxy to test basic functionality
+  res.json({
+    message: "Backend is working!",
+    testImage: "https://apod.nasa.gov/apod/image/2401/OrionCore_HubbleOstling_2000.jpg",
+    timestamp: new Date()
+  });
+});
+
+// Image proxy endpoint 
+app.get('/api/image-proxy', async (req, res) => {
+  try {
+    const { url } = req.query;
+    
+    if (!url) {
+      return res.status(400).json({ error: 'URL parameter required' });
+    }
+
+    console.log('Proxying image:', url);
+    
+    const response = await axios.get(url, {
+      responseType: 'stream',
+      timeout: 20000, // 20 seconds
+      headers: {
+        'User-Agent': 'CosmicExplorer/1.0'
+      }
+    });
+
+    // Set CORS headers to allow frontend to load images
+    res.set('Content-Type', response.headers['content-type'] || 'image/jpeg');
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    
+    response.data.pipe(res);
+    
+  } catch (error) {
+    console.error('Image proxy failed:', error.message);
+    
+    // Serve a simple placeholder image
+    res.set('Content-Type', 'image/svg+xml');
+    res.send(`
+      <svg width="400" height="300" xmlns="http://www.w3.org/2000/svg">
+        <rect width="100%" height="100%" fill="#0f0f23"/>
+        <text x="50%" y="50%" text-anchor="middle" fill="#4cc9f0" font-family="Arial" font-size="16">
+          NASA Image Loading...
+        </text>
+      </svg>
+    `);
   }
 });
 
