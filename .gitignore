@@ -56,3 +56,6 @@ jspm_packages/
 
 # dotenv environment variables file
 .env
+backend/node_modules
+backend/.env
+backend/.vercel

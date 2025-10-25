@@ -4,19 +4,58 @@ import { OrbitControls, Stars, Float, Sparkles, useProgress, Html } from '@react
 import SolarSystem3D from '../components/solar-system/SolarSystem3D';
 
 const SolarSystemExplorer = () => {
+  // Load settings from localStorage with defaults
   const [selectedPlanet, setSelectedPlanet] = useState(null);
-  const [showInstructions, setShowInstructions] = useState(true);
+  const [showInstructions, setShowInstructions] = useState(() => {
+    const saved = localStorage.getItem('solarSystem-showInstructions');
+    return saved ? JSON.parse(saved) : true;
+  });
   const [cameraMoving, setCameraMoving] = useState(false);
-  const [musicEnabled, setMusicEnabled] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [musicEnabled, setMusicEnabled] = useState(() => {
+    const saved = localStorage.getItem('solarSystem-musicEnabled');
+    return saved ? JSON.parse(saved) : false;
+  });
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    const saved = localStorage.getItem('solarSystem-soundEnabled');
+    return saved ? JSON.parse(saved) : true;
+  });
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [audioError, setAudioError] = useState(false);
-  const [timePaused, setTimePaused] = useState(false);
-  const [showOrbits, setShowOrbits] = useState(true);
+  const [timePaused, setTimePaused] = useState(() => {
+    const saved = localStorage.getItem('solarSystem-timePaused');
+    return saved ? JSON.parse(saved) : false;
+  });
+  const [showOrbits, setShowOrbits] = useState(() => {
+    const saved = localStorage.getItem('solarSystem-showOrbits');
+    return saved ? JSON.parse(saved) : true;
+  });
   const [showSidebar, setShowSidebar] = useState(false);
   const [hoveredPlanet, setHoveredPlanet] = useState(null);
+  const [isHoveringPanel, setIsHoveringPanel] = useState(false);
   const controlsRef = useRef();
   const audioContextRef = useRef(null);
+  const hoverTimeoutRef = useRef(null);
+
+  // Save settings to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem('solarSystem-showInstructions', JSON.stringify(showInstructions));
+  }, [showInstructions]);
+
+  useEffect(() => {
+    localStorage.setItem('solarSystem-musicEnabled', JSON.stringify(musicEnabled));
+  }, [musicEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('solarSystem-soundEnabled', JSON.stringify(soundEnabled));
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('solarSystem-timePaused', JSON.stringify(timePaused));
+  }, [timePaused]);
+
+  useEffect(() => {
+    localStorage.setItem('solarSystem-showOrbits', JSON.stringify(showOrbits));
+  }, [showOrbits]);
 
   // Safe audio initialization
   const initializeAudio = async () => {
@@ -93,9 +132,29 @@ const SolarSystemExplorer = () => {
   };
 
   const handlePlanetHover = (planetName, isHovered) => {
-    setHoveredPlanet(isHovered ? planetName : null);
+    // Clear any existing timeout
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+    }
+
     if (isHovered) {
+      // Set hover immediately for planet feedback
+      setHoveredPlanet(planetName);
       playSound('hover');
+    } else {
+      // Delay hiding the panel to allow moving to it
+      hoverTimeoutRef.current = setTimeout(() => {
+        if (!isHoveringPanel) {
+          setHoveredPlanet(null);
+        }
+      }, 300);
+    }
+  };
+
+  const handlePanelHover = (isHovering) => {
+    setIsHoveringPanel(isHovering);
+    if (!isHovering && !hoveredPlanet) {
+      setHoveredPlanet(null);
     }
   };
 
@@ -108,6 +167,16 @@ const SolarSystemExplorer = () => {
     setTimeout(() => {
       window.location.href = `/planet/${planetName}`;
     }, 2000);
+  };
+
+  const handleTimePauseToggle = () => {
+    const newTimePaused = !timePaused;
+    setTimePaused(newTimePaused);
+    
+    // Freeze camera rotation when pausing time
+    if (controlsRef.current) {
+      controlsRef.current.autoRotate = !newTimePaused && !cameraMoving;
+    }
   };
 
   const LoadingScreen = () => {
@@ -271,7 +340,7 @@ const SolarSystemExplorer = () => {
             enableRotate={true}
             minDistance={8}
             maxDistance={300}
-            autoRotate={!cameraMoving}
+            autoRotate={!cameraMoving && !timePaused} // Don't auto-rotate when time is paused
             autoRotateSpeed={0.5}
             rotateSpeed={0.8}
             zoomSpeed={1.2}
@@ -306,7 +375,11 @@ const SolarSystemExplorer = () => {
 
         {/* Planet Hover Info Panel */}
         {hoveredPlanet && planetData[hoveredPlanet] && (
-          <div className="absolute top-32 left-6 bg-black/80 backdrop-blur-xl rounded-2xl p-6 border border-cosmic-accent/30 pointer-events-auto shadow-2xl max-w-sm animate-slide-in">
+          <div 
+            className="absolute top-32 left-6 bg-black/80 backdrop-blur-xl rounded-2xl p-6 border border-cosmic-accent/30 pointer-events-auto shadow-2xl max-w-sm animate-slide-in"
+            onMouseEnter={() => handlePanelHover(true)}
+            onMouseLeave={() => handlePanelHover(false)}
+          >
             <h3 className="text-2xl font-bold text-white font-orbitron capitalize mb-2">
               {planetData[hoveredPlanet].name}
             </h3>
@@ -396,7 +469,7 @@ const SolarSystemExplorer = () => {
 
             {/* Time Control */}
             <button 
-              onClick={() => setTimePaused(!timePaused)}
+              onClick={handleTimePauseToggle}
               className={`px-6 py-4 rounded-xl border transition-all pointer-events-auto backdrop-blur-md font-semibold font-orbitron hover:scale-105 shadow-lg ${
                 timePaused 
                   ? 'bg-yellow-500/30 border-yellow-400/40 text-white' 
@@ -448,17 +521,6 @@ const SolarSystemExplorer = () => {
             </button>
           </div>
         )}
-
-        {/* Enhanced Back to Home */}
-        <div className="absolute top-6 left-6">
-          <a 
-            href="/"
-            className="bg-cosmic-primary/70 hover:bg-cosmic-primary/90 text-white px-8 py-4 rounded-xl border border-cosmic-accent/40 transition-all pointer-events-auto backdrop-blur-md font-semibold font-orbitron shadow-2xl hover:scale-105 flex items-center gap-3 group"
-          >
-            <span className="group-hover:-translate-x-1 transition-transform">←</span>
-            Back to Earth
-          </a>
-        </div>
 
         {/* Enhanced Planet Selection Animation */}
         {selectedPlanet && (

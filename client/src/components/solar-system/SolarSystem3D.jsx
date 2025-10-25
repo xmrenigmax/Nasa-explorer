@@ -5,17 +5,17 @@ import Planet from './Planet';
 const SolarSystem3D = ({ onPlanetClick, onPlanetHover, timePaused, showOrbits }) => {
   const groupRef = useRef();
 
-  // Expanded orbital data with PLUTO!
+  // Expanded orbital data with PLUTO! - Fixed to orbit around sun properly
   const planets = [
-    { name: 'mercury', distance: 15, size: 0.8, color: '#8C7853', speed: 0.04 },
-    { name: 'venus', distance: 22, size: 1.1, color: '#FFC649', speed: 0.015 },
-    { name: 'earth', distance: 30, size: 1.2, color: '#6B93D6', speed: 0.01 },
-    { name: 'mars', distance: 38, size: 0.9, color: '#CD5C5C', speed: 0.008 },
-    { name: 'jupiter', distance: 55, size: 2.4, color: '#F0C78D', speed: 0.002 },
-    { name: 'saturn', distance: 75, size: 2.2, color: '#E3B04B', speed: 0.0009, hasRings: true },
-    { name: 'uranus', distance: 95, size: 1.6, color: '#4FD0E7', speed: 0.0004 },
-    { name: 'neptune', distance: 115, size: 1.5, color: '#4B70DD', speed: 0.0001 },
-    { name: 'pluto', distance: 140, size: 0.6, color: '#C4A484', speed: 0.00005 }
+    { name: 'mercury', distance: 15, size: 0.8, color: '#8C7853', speed: 0.04, orbitOffset: 0 },
+    { name: 'venus', distance: 22, size: 1.1, color: '#FFC649', speed: 0.015, orbitOffset: Math.PI / 3 },
+    { name: 'earth', distance: 30, size: 1.2, color: '#6B93D6', speed: 0.01, orbitOffset: Math.PI / 2 },
+    { name: 'mars', distance: 38, size: 0.9, color: '#CD5C5C', speed: 0.008, orbitOffset: Math.PI },
+    { name: 'jupiter', distance: 55, size: 2.4, color: '#F0C78D', speed: 0.002, orbitOffset: Math.PI / 4 },
+    { name: 'saturn', distance: 75, size: 2.2, color: '#E3B04B', speed: 0.0009, orbitOffset: Math.PI / 6, hasRings: true },
+    { name: 'uranus', distance: 95, size: 1.6, color: '#4FD0E7', speed: 0.0004, orbitOffset: Math.PI / 1.5 },
+    { name: 'neptune', distance: 115, size: 1.5, color: '#4B70DD', speed: 0.0001, orbitOffset: Math.PI / 1.2 },
+    { name: 'pluto', distance: 140, size: 0.6, color: '#C4A484', speed: 0.00005, orbitOffset: Math.PI / 1.8 }
   ];
 
   // Rotate entire solar system slowly
@@ -43,6 +43,7 @@ const SolarSystem3D = ({ onPlanetClick, onPlanetHover, timePaused, showOrbits })
           size={planet.size}
           color={planet.color}
           speed={timePaused ? 0 : planet.speed} // Stop movement when paused
+          orbitOffset={planet.orbitOffset}
           hasRings={planet.hasRings}
           showOrbit={showOrbits}
           onClick={() => onPlanetClick(planet.name)}

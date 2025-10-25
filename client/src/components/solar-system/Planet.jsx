@@ -7,6 +7,7 @@ const Planet = ({
   size, 
   color, 
   speed, 
+  orbitOffset = 0,
   hasRings = false, 
   showOrbit = true,
   onClick,
@@ -15,11 +16,11 @@ const Planet = ({
   const planetRef = useRef();
   const [hovered, setHovered] = useState(false);
 
-  // Orbit animation
+  // Orbit animation with offset for realistic positioning
   useFrame((state) => {
     if (planetRef.current && speed !== 0) {
       const time = state.clock.getElapsedTime();
-      const angle = time * speed;
+      const angle = time * speed + orbitOffset;
       planetRef.current.position.x = Math.cos(angle) * distance;
       planetRef.current.position.z = Math.sin(angle) * distance;
     }
