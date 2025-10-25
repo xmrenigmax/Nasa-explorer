@@ -12,6 +12,7 @@ function App() {
     <Router>
       <div className="min-h-screen cosmic-bg">
         <Navbar />
+         <main className="pt-16"> 
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/solar-system" element={<SolarSystemExplorer />} />
@@ -19,6 +20,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/deep-space" element={<DeepSpace />} />
         </Routes>
+        </main>
       </div>
     </Router>
   );
