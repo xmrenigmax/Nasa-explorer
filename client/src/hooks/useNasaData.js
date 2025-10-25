@@ -1,21 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { nasaAPI } from '../utils/nasaApi';
 
 export const useNasaData = (endpoint, params = null) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const effectRun = useRef(false);
 
   useEffect(() => {
+    // Prevent double execution in StrictMode
+    if (effectRun.current) return;
+    effectRun.current = true;
+
     let isMounted = true;
-    let timeoutId;
 
     const fetchData = async () => {
       try {
-        if (isMounted) {
-          setLoading(true);
-          setError(null);
-        }
+        setLoading(true);
+        setError(null);
         
         let response;
         switch (endpoint) {
@@ -26,7 +28,10 @@ export const useNasaData = (endpoint, params = null) => {
             response = await nasaAPI.getPlanets();
             break;
           case 'planet':
-            response = await nasaAPI.getPlanet(params?.name);
+            if (!params?.name) {
+              throw new Error('Planet name is required');
+            }
+            response = await nasaAPI.getPlanet(params.name);
             break;
           case 'apod':
             response = await nasaAPI.getAPOD();
@@ -34,11 +39,23 @@ export const useNasaData = (endpoint, params = null) => {
           case 'neo':
             response = await nasaAPI.getNEO();
             break;
+          case 'space-weather': // ADDED THIS
+            response = await nasaAPI.getSpaceWeather();
+            break;
+          case 'earth': // ADDED THIS
+            response = await nasaAPI.getEarth();
+            break;
           case 'exoplanets':
             response = await nasaAPI.getExoplanets();
             break;
           case 'missions':
             response = await nasaAPI.getMissions();
+            break;
+         case 'deep-space':
+            if (!params?.category) {
+              throw new Error('Category is required for deep-space');
+            }
+            response = await nasaAPI.getDeepSpace(params.category);
             break;
           default:
             throw new Error(`Unknown endpoint: ${endpoint}`);
@@ -47,39 +64,28 @@ export const useNasaData = (endpoint, params = null) => {
         if (isMounted) {
           setData(response.data);
           setLoading(false);
-          clearTimeout(timeoutId); // ← CLEAR TIMEOUT ON SUCCESS
         }
       } catch (err) {
         if (isMounted) {
           console.error(`Error fetching ${endpoint}:`, err);
-          
-          if (err.code === 'ECONNABORTED') {
-            setError('Request timed out. The backend might be sleeping. Please try again in a moment.');
-          } else if (err.name === 'AbortError') {
-            console.log('Request was cancelled');
-          } else {
-            setError(`Failed to load: ${err.message}`);
-          }
+          setError(err.message || `Failed to load ${endpoint}`);
           setLoading(false);
-          clearTimeout(timeoutId); // ← CLEAR TIMEOUT ON ERROR TOO
         }
       }
     };
 
-    // Set timeout
-    timeoutId = setTimeout(() => {
-      if (isMounted && loading) {
-        console.log('Timeout triggered for:', endpoint);
-        setError('Request taking too long. The backend might be unavailable.');
-        setLoading(false);
-      }
-    }, 20000);
+    // Only fetch if we have valid parameters
+    if ((endpoint === 'planet' && !params?.name) || 
+        (endpoint === 'deep-space' && !params?.category)) {
+      setLoading(false);
+      setError(`${endpoint === 'planet' ? 'Planet name' : 'Category'} is required`);
+      return;
+    }
 
     fetchData();
 
     return () => {
       isMounted = false;
-      clearTimeout(timeoutId); // ← CLEAR ON COMPONENT UNMOUNT
     };
   }, [endpoint, params]);
 

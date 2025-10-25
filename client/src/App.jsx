@@ -1,10 +1,10 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
-//import SolarSystemExplorer from './pages/SolarSystemExplorer';
-//import PlanetPage from './pages/PlanetPage';
-//import Dashboard from './pages/Dashboard';
-//import DeepSpace from './pages/DeepSpace';
+import SolarSystemExplorer from './pages/SolarSystemExplorer';
+import PlanetPage from './pages/PlanetPage';
+import Dashboard from './pages/Dashboard';
+import DeepSpace from './pages/DeepSpace';
 import Navbar from './components/ui/Navbar';
 
 function App() {
@@ -14,10 +14,10 @@ function App() {
         <Navbar />
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          {/*<Route path="/solar-system" element={<SolarSystemExplorer />} />
+          <Route path="/solar-system" element={<SolarSystemExplorer />} />
           <Route path="/planet/:name" element={<PlanetPage />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/deep-space" element={<DeepSpace />} />*/}
+          <Route path="/deep-space" element={<DeepSpace />} />
         </Routes>
       </div>
     </Router>
