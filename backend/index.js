@@ -18,9 +18,10 @@ const logError = (context, error) => {
 
 app.use(cors({
   origin: [
-    'http://localhost:5173', // Your Vite dev server
-    'http://127.0.0.1:5173', // Alternative localhost
-    'https://nasa-explorer-backend-gamma.vercel.app' // Your backend itself
+    'http://localhost:5173', 
+    'http://127.0.0.1:5173', 
+    'https://nasa-explorer-backend-gamma.vercel.app',
+    'https://nasa-explorer-frontend-nu.vercel.app/' 
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
