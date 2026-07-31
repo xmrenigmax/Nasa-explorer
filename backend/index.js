@@ -8,7 +8,7 @@ const PORT = process.env.PORT || 3001;
 
 // Enhanced error logging
 const logError = (context, error) => {
-  console.error(`🔴 ${context}:`, {
+  console.error(`${context}:`, {
     message: error.message,
     code: error.code,
     response: error.response?.status,
@@ -16,12 +16,13 @@ const logError = (context, error) => {
   });
 };
 
+// Origins must be listed without a trailing slash or they will never match.
 app.use(cors({
   origin: [
-    'http://localhost:5173', 
-    'http://127.0.0.1:5173', 
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
     'https://nasa-explorer-backend-gamma.vercel.app',
-    'https://nasa-explorer-frontend-nu.vercel.app/' 
+    'https://nasa-explorer-frontend-henna.vercel.app'
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -31,8 +32,16 @@ app.use(express.json());
 
 const NASA_API_KEY = process.env.NASA_API_KEY || 'DEMO_KEY';
 
+// Absolute base URL for this API, so responses can hand the client links that
+// resolve correctly from a different origin. Honours the proxy headers Vercel sets.
+const apiBaseUrl = (req) => {
+  const proto = req.headers['x-forwarded-proto'] || req.protocol;
+  const host = req.headers['x-forwarded-host'] || req.get('host');
+  return `${proto}://${host}`;
+};
+
 // =====================
-// 🪐 ENHANCED PLANET DATA
+// ENHANCED PLANET DATA
 // =====================
 
 
@@ -567,7 +576,7 @@ const planetData = {
 };
 
 // =====================
-// 🏠 SOLAR SYSTEM ENDPOINTS  
+// SOLAR SYSTEM ENDPOINTS  
 // =====================
 
 // Health check
@@ -626,13 +635,12 @@ app.get('/api/planet/:name', async (req, res) => {
 
     res.json(enhancedPlanet);
   } catch (error) {
-    console.error(`Planet endpoint error for ${req.params.name}:`, error.message);
-    res.status(500).json({ 
+    logError(`Planet endpoint for ${req.params.name}`, error);
+    res.status(500).json({
       error: 'Failed to fetch planet data',
-      details: error.message 
+      details: error.message
     });
   }
-  console.log(logError);
 });
 
 // Enhanced APOD with faster timeout and better fallbacks
@@ -649,11 +657,11 @@ app.get('/api/apod', async (req, res) => {
       }
     );
     
-    console.log('✅ APOD fetched successfully');
+    console.log('APOD fetched successfully');
     res.json(response.data);
     
   } catch (error) {
-    console.warn('❌ APOD failed, using instant fallback:', error.message);
+    console.warn('APOD failed, using instant fallback:', error.message);
     
     // INSTANT fallback - no delay
     const fallbackImages = [
@@ -696,7 +704,7 @@ app.get('/api/mars-photos/:rover', async (req, res) => {
 });
 
 // =====================
-// 📊 DASHBOARD ENDPOINTS
+// DASHBOARD ENDPOINTS
 // =====================
 
 // Near Earth Objects (Asteroids)
@@ -743,27 +751,29 @@ app.get('/api/space-weather', async (req, res) => {
 // Enhanced Earth Imagery with proper image proxy
 app.get('/api/earth', async (req, res) => {
   try {
-    console.log('🌍 Fetching Earth imagery from NASA EPIC...');
+    console.log('Fetching Earth imagery from NASA EPIC...');
     
     const response = await axios.get(
       `https://api.nasa.gov/EPIC/api/natural?api_key=${NASA_API_KEY}`,
       { timeout: 10000 }
     );
     
-    console.log('✅ Earth imagery data fetched successfully');
+    console.log('Earth imagery data fetched successfully');
     
     // Enhance data with proper image URLs
     const enhancedData = response.data.map(item => ({
       ...item,
       // Use our proxy for images to avoid CORS issues
-      imageUrl: `/api/earth-image-proxy?date=${item.date.split(' ')[0]}&image=${item.image}`,
-      thumbnailUrl: `/api/earth-image-proxy?date=${item.date.split(' ')[0]}&image=${item.image}&type=thumb`
+      // Absolute, because the client is served from a different origin and a
+      // relative path would resolve against the frontend instead of the API.
+      imageUrl: `${apiBaseUrl(req)}/api/earth-image-proxy?date=${item.date.split(' ')[0]}&image=${item.image}`,
+      thumbnailUrl: `${apiBaseUrl(req)}/api/earth-image-proxy?date=${item.date.split(' ')[0]}&image=${item.image}&type=thumb`
     }));
     
     res.json(enhancedData);
     
   } catch (error) {
-    console.warn('❌ Earth imagery failed, using enhanced fallback:', error.message);
+    console.warn('Earth imagery failed, using enhanced fallback:', error.message);
     
     // Enhanced fallback with Unsplash Earth images (no CORS issues)
     const fallbackEarthImages = [
@@ -791,7 +801,7 @@ app.get('/api/earth', async (req, res) => {
     
     res.json(fallbackEarthImages);
   }
-});;
+});
 
 // Earth Image Proxy - Fix CORS issues
 app.get('/api/earth-image-proxy', async (req, res) => {
@@ -813,7 +823,7 @@ app.get('/api/earth-image-proxy', async (req, res) => {
       imageUrl = `https://epic.gsfc.nasa.gov/archive/natural/${formattedDate}/png/${image}.png`;
     }
 
-    console.log('📸 Proxying Earth image:', imageUrl);
+    console.log('Proxying Earth image:', imageUrl);
     
     const response = await axios.get(imageUrl, {
       responseType: 'stream',
@@ -882,37 +892,55 @@ app.get('/api/earth-image-proxy', async (req, res) => {
 });
 
 // =====================
-// 🔭 DEEP SPACE ENDPOINTS
+// DEEP SPACE ENDPOINTS
 // =====================
+
+// The archive reports sy_dist in parsecs; the client displays light years.
+const PARSECS_TO_LIGHT_YEARS = 3.26156;
+
+// Normalise an archive row to the shape the client expects. st_dist is in
+// light years so that live and fallback data render identically.
+const normaliseExoplanet = (row) => ({
+  pl_name: row.pl_name,
+  pl_discmethod: row.discoverymethod,
+  pl_orbper: row.pl_orbper,
+  pl_rade: row.pl_rade,
+  pl_bmasse: row.pl_bmasse,
+  pl_eqt: row.pl_eqt,
+  st_dist: row.sy_dist == null ? null : row.sy_dist * PARSECS_TO_LIGHT_YEARS
+});
+
+const EXOPLANET_COLUMNS = 'pl_name,discoverymethod,pl_orbper,pl_rade,pl_bmasse,pl_eqt,sy_dist';
 
 app.get('/api/exoplanets', async (req, res) => {
   try {
-    console.log('🪐 Fetching exoplanet data...');
-    
-    // Use the correct column name 'sy_dist' instead of 'st_dist'
+    console.log('Fetching exoplanet data...');
+
+    // The column is discoverymethod, not pl_discmethod: the latter belonged to
+    // the retired `exoplanets` table and makes the query fail with ORA-00904.
     const response = await axios.get(
-      `https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,pl_discmethod,pl_orbper,pl_rade,pl_bmasse,pl_eqt,sy_dist+from+pscomppars+where+pl_rade+is+not+null&format=json`,
+      `https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+top+500+${EXOPLANET_COLUMNS}+from+pscomppars+where+pl_rade+is+not+null+and+sy_dist+is+not+null+order+by+sy_dist&format=json`,
       { timeout: 15000 }
     );
-    
-    console.log(`✅ Exoplanet data fetched: ${response.data.length} planets`);
-    res.json(response.data);
-    
+
+    console.log(`Exoplanet data fetched: ${response.data.length} planets`);
+    res.json(response.data.map(normaliseExoplanet));
+
   } catch (error) {
-    console.warn('❌ Primary exoplanet query failed, trying alternative...');
-    
+    console.warn('Primary exoplanet query failed, trying alternative...', error.message);
+
     try {
       // Alternative query with different table
       const alternativeResponse = await axios.get(
-        `https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,pl_discmethod,pl_orbper,pl_rade,pl_bmasse,pl_eqt,sy_dist+from+ps+where+default_flag=1+and+pl_rade+is+not+null&format=json`,
+        `https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+top+500+${EXOPLANET_COLUMNS}+from+ps+where+default_flag=1+and+pl_rade+is+not+null+and+sy_dist+is+not+null+order+by+sy_dist&format=json`,
         { timeout: 15000 }
       );
-      
-      console.log(`✅ Alternative exoplanet data fetched: ${alternativeResponse.data.length} planets`);
-      res.json(alternativeResponse.data);
-      
+
+      console.log(`Alternative exoplanet data fetched: ${alternativeResponse.data.length} planets`);
+      res.json(alternativeResponse.data.map(normaliseExoplanet));
+
     } catch (secondError) {
-      console.warn('❌ Both exoplanet queries failed, using comprehensive fallback:', secondError.message);
+      console.warn('Both exoplanet queries failed, using fallback:', secondError.message);
     
     // Enhanced fallback exoplanet data
     const fallbackExoplanets = [
@@ -1072,18 +1100,18 @@ app.get('/api/deep-space/:category', async (req, res) => {
     };
     
     const searchTerm = categories[category] || category;
-    console.log(`🔭 Fetching deep space data for: ${category} (search: ${searchTerm})`);
+    console.log(`Fetching deep space data for: ${category} (search: ${searchTerm})`);
     
     const response = await axios.get(
       `https://images-api.nasa.gov/search?q=${searchTerm}&media_type=image`,
       { timeout: 15000 }
     );
     
-    console.log(`✅ Deep space data fetched for ${category}: ${response.data.collection?.items?.length || 0} items`);
+    console.log(`Deep space data fetched for ${category}: ${response.data.collection?.items?.length || 0} items`);
     res.json(response.data);
     
   } catch (error) {
-    console.error(`❌ Deep space fetch failed for ${req.params.category}:`, error.message);
+    console.error(`Deep space fetch failed for ${req.params.category}:`, error.message);
     
     // Enhanced fallback data
     const fallbackData = {
@@ -1122,7 +1150,7 @@ app.get('/api/deep-space/:category', async (req, res) => {
 });
 
 // =====================
-// 🛰️ MISSION DATA
+// MISSION DATA
 // =====================
 
 // Enhanced mission data
@@ -1274,26 +1302,26 @@ app.get('/api/debug-nasa', async (req, res) => {
   try {
     // Test APOD
     const apodResponse = await axios.get(`https://api.nasa.gov/planetary/apod?api_key=${NASA_API_KEY}`);
-    results.apod = { status: '✅ OK', data: apodResponse.data.title };
+    results.apod = { status: 'OK', data: apodResponse.data.title };
   } catch (error) {
-    results.apod = { status: '❌ FAILED', error: error.message };
+    results.apod = { status: 'FAILED', error: error.message };
   }
   
   try {
     // Test EPIC (Earth)
     const epicResponse = await axios.get(`https://api.nasa.gov/EPIC/api/natural?api_key=${NASA_API_KEY}`);
-    results.earth = { status: '✅ OK', data: `Found ${epicResponse.data.length} images` };
+    results.earth = { status: 'OK', data: `Found ${epicResponse.data.length} images` };
   } catch (error) {
-    results.earth = { status: '❌ FAILED', error: error.message };
+    results.earth = { status: 'FAILED', error: error.message };
   }
   
   try {
     // Test NEO
     const today = new Date().toISOString().split('T')[0];
     const neoResponse = await axios.get(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&api_key=${NASA_API_KEY}`);
-    results.neo = { status: '✅ OK', data: `Tracking ${neoResponse.data.element_count} objects` };
+    results.neo = { status: 'OK', data: `Tracking ${neoResponse.data.element_count} objects` };
   } catch (error) {
-    results.neo = { status: '❌ FAILED', error: error.message };
+    results.neo = { status: 'FAILED', error: error.message };
   }
   
   try {
@@ -1302,9 +1330,9 @@ app.get('/api/debug-nasa', async (req, res) => {
     startDate.setDate(startDate.getDate() - 7);
     const formattedDate = startDate.toISOString().split('T')[0];
     const donkiResponse = await axios.get(`https://api.nasa.gov/DONKI/FLR?startDate=${formattedDate}&api_key=${NASA_API_KEY}`);
-    results.spaceWeather = { status: '✅ OK', data: `Found ${donkiResponse.data.length} events` };
+    results.spaceWeather = { status: 'OK', data: `Found ${donkiResponse.data.length} events` };
   } catch (error) {
-    results.spaceWeather = { status: '❌ FAILED', error: error.message };
+    results.spaceWeather = { status: 'FAILED', error: error.message };
   }
   
   res.json({
@@ -1316,8 +1344,8 @@ app.get('/api/debug-nasa', async (req, res) => {
 
 
 app.listen(PORT, () => {
-  console.log(`🚀 COSMIC EXPLORER BACKEND RUNNING on port ${PORT}`);
-  console.log(`📡 ENDPOINTS AVAILABLE:`);
+  console.log(`COSMIC EXPLORER BACKEND RUNNING on port ${PORT}`);
+  console.log(`ENDPOINTS AVAILABLE:`);
   console.log(`   All planets: http://localhost:${PORT}/api/planets`);
   console.log(`   Mercury: http://localhost:${PORT}/api/planet/mercury`);
   console.log(`   Mars: http://localhost:${PORT}/api/planet/mars`);
