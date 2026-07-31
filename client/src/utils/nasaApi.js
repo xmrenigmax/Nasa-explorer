@@ -1,6 +1,14 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'https://nasa-explorer-backend-gamma.vercel.app/api';
+// Point at a local backend during development with:
+//   VITE_API_BASE_URL=http://localhost:3001/api
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'https://nasa-explorer-backend-gamma.vercel.app/api';
+
+// Route a third-party image through the backend proxy. NASA's image hosts do not
+// send CORS headers, so anything that needs them must go via the API.
+export const proxiedImage = (url) =>
+  `${API_BASE_URL}/image-proxy?url=${encodeURIComponent(url)}`;
 
 const nasaApi = axios.create({
   baseURL: API_BASE_URL,
@@ -10,7 +18,7 @@ const nasaApi = axios.create({
 // Add retry logic for important endpoints
 nasaApi.interceptors.response.use(
   (response) => {
-    console.log(`✅ API response from: ${response.config.url}`);
+    console.log(`API response from: ${response.config.url}`);
     return response;
   },
   async (error) => {
@@ -22,7 +30,7 @@ nasaApi.interceptors.response.use(
         originalRequest.url.includes('/apod')) {
       
       originalRequest._retry = true;
-      console.log('🔄 Retrying APOD request...');
+      console.log('Retrying APOD request...');
       
       // Wait a bit then retry
       await new Promise(resolve => setTimeout(resolve, 2000));

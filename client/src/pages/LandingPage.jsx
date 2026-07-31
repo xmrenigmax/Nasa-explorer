@@ -1,26 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useNasaData } from '../hooks/useNasaData';
+import { proxiedImage } from '../utils/nasaApi';
 import LoadingSpinner from '../components/ui/LoadingSpinner';
 
 // Enhanced ImageWithFallback with mobile optimizations
-const ImageWithFallback = ({ src, alt, className, isMobile }) => {
+const ImageWithFallback = ({ src, alt, className }) => {
   const [imgSrc, setImgSrc] = useState(src);
+  const [triedProxy, setTriedProxy] = useState(false);
   const [loading, setLoading] = useState(true);
-  
-  // Mobile-optimized Unsplash fallbacks (smaller file sizes)
+
+  // Last resort only. These are generic space photos, so falling back to them
+  // leaves the caption describing something the picture does not show.
   const unsplashFallbacks = [
     "https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
     "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
   ];
 
+  // Reset when the source changes, otherwise a new APOD keeps the old fallback.
+  useEffect(() => {
+    setImgSrc(src);
+    setTriedProxy(false);
+    setLoading(true);
+  }, [src]);
+
   const handleError = () => {
-    console.log(`NASA image unavailable: ${imgSrc}`);
-    
-    // If NASA image fails, use Unsplash fallback
-    const fallback = unsplashFallbacks[0];
-    console.log(`Using Unsplash fallback: ${fallback}`);
-    setImgSrc(fallback);
+    // Try the backend proxy before giving up on showing the real picture.
+    if (!triedProxy && src) {
+      setTriedProxy(true);
+      setImgSrc(proxiedImage(src));
+      return;
+    }
+    setImgSrc(unsplashFallbacks[0]);
   };
 
   const handleLoad = () => {
@@ -34,7 +45,6 @@ const ImageWithFallback = ({ src, alt, className, isMobile }) => {
         src={imgSrc}
         alt={alt}
         className={className}
-        crossOrigin="anonymous"
         onLoad={handleLoad}
         onError={handleError}
         loading="lazy" // Lazy loading for mobile
