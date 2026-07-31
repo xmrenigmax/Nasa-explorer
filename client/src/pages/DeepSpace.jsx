@@ -138,7 +138,8 @@ const DeepSpace = () => {
               {planet.pl_eqt && (
                 <div className="flex justify-between">
                   <span>Temp:</span>
-                  <span className="text-white">{parseInt(planet.pl_eqt)}°C</span>
+                  {/* The archive reports equilibrium temperature in Kelvin. */}
+                  <span className="text-white">{Math.round(planet.pl_eqt - 273.15)}&deg;C</span>
                 </div>
               )}
               {planet.st_dist && (
