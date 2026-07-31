@@ -5,7 +5,6 @@ import { Text, OrbitControls, Stars, Sparkles, Float, Trail, Line } from '@react
 const DeepSpace3D = ({ onObjectClick, activeCategory, isMobile = false }) => {
   const groupRef = useRef();
   const [hovered, setHovered] = useState(null);
-  const [selectedObject, setSelectedObject] = useState(null);
 
   // Enhanced 3D Objects with detailed information
   const spaceObjects = useMemo(() => ({
@@ -232,7 +231,6 @@ const DeepSpace3D = ({ onObjectClick, activeCategory, isMobile = false }) => {
   });
 
   const handleObjectClick = (obj) => {
-    setSelectedObject(obj);
     if (onObjectClick) {
       onObjectClick(obj);
     }
